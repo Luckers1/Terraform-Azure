@@ -1,54 +1,55 @@
 # Terraform + Ansible — Azure VM Homelab
 
-Projeto de estudo DevOps que provisiona uma máquina virtual Linux na Azure com Terraform e a configura automaticamente com Ansible.
+A hands-on DevOps lab that provisions a Linux virtual machine on Microsoft Azure using Terraform and configures it with Ansible. The repository demonstrates Infrastructure as Code (IaC), cloud networking and configuration management.
 
-## Arquitetura
+## Architecture
 
-```
+```text
 Azure
 └── Resource Group (rg-homelab-devops)
     ├── Virtual Network (10.0.0.0/16)
     │   └── Subnet (10.0.2.0/24)
-    ├── Public IP (Static)
+    ├── Public IP (static)
     ├── Network Security Group
-    │   ├── Regra: SSH (porta 22)
-    │   └── Regra: HTTP (porta 80)
+    │   ├── SSH (port 22)
+    │   └── HTTP (port 80)
     ├── Network Interface
-    └── VM Linux Ubuntu 22.04 LTS (Standard_D2s_v3)
+    └── Ubuntu 22.04 LTS VM (Standard_D2s_v3)
 ```
 
-Após o provisionamento, o Ansible configura a VM com:
+After provisioning, Ansible configures the VM using these roles:
 
-| Role | O que faz |
-|---|---|
-| `common` | Atualiza pacotes e instala ferramentas essenciais (git, curl, wget, htop, unzip) |
-| `docker` | Instala Docker CE e adiciona o usuário ao grupo docker |
-| `nginx` | Instala Nginx e cria uma página de boas-vindas |
+| Role | Purpose |
+| --- | --- |
+| `common` | Update packages and install essential utilities (git, curl, wget, htop, unzip). |
+| `docker` | Install Docker CE and add the user to the docker group. |
+| `nginx` | Install Nginx and create a welcome page. |
 
-## Pré-requisitos
+## Prerequisites
 
 - [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.0
 - [Ansible](https://docs.ansible.com/ansible/latest/installation_guide/) >= 2.12
-- [Azure CLI](https://learn.microsoft.com/pt-br/cli/azure/install-azure-cli) autenticado (`az login`)
-- Par de chaves SSH gerado em `~/.ssh/id_rsa` e `~/.ssh/id_rsa.pub`
+- [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), authenticated with `az login`
+- An Azure subscription with appropriate permissions and an SSH key pair (`~/.ssh/id_rsa` and `~/.ssh/id_rsa.pub` by default).
 
-## Como usar
+## Getting started
 
-### 1. Clone o repositório
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Luckers1/Terraform-Azure.git
 cd Terraform-Azure
 ```
 
-### 2. Configure as variáveis do Terraform
+### 2. Configure Terraform variables
 
 ```bash
 cp terraform.tfvars.example terraform.tfvars
-# Edite terraform.tfvars com seus valores
 ```
 
-### 3. Provisione a infraestrutura na Azure
+Edit the local variables file with your own settings. Do not commit credentials or real environment configuration.
+
+### 3. Review and provision Azure resources
 
 ```bash
 terraform init
@@ -56,63 +57,64 @@ terraform plan
 terraform apply
 ```
 
-Ao final, o output exibirá o IP público da VM.
+Review the plan before applying it; provisioning resources can incur Azure charges. The Terraform outputs include the VM's public IP.
 
-### 4. Configure o inventário do Ansible
+### 4. Configure the Ansible inventory
 
 ```bash
 cp ansible/inventory.ini.example ansible/inventory.ini
-# Substitua <IP_PUBLICO_DA_VM> pelo IP exibido no output do Terraform
 ```
 
-### 5. Execute o playbook Ansible
+Replace the placeholder IP with the public IP from the Terraform output and verify SSH access.
+
+### 5. Run Ansible
 
 ```bash
 cd ansible
 ansible-playbook -i inventory.ini playbook.yml
 ```
 
-### 6. Destrua os recursos ao terminar
+### 6. Clean up
 
 ```bash
 cd ..
 terraform destroy
 ```
 
-> ⚠️ Lembre-se de destruir os recursos para evitar cobranças inesperadas na Azure.
+Review the destruction plan, confirm only if the resources are no longer needed, and check for any remaining billable resources.
 
-## Estrutura do projeto
+## Repository structure
 
-```
+```text
 .
-├── main.tf                         # Recursos Azure (VNet, NSG, VM, etc.)
-├── variables.tf                    # Definição de variáveis
-├── outputs.tf                      # Outputs (IP público, ID da VM)
-├── terraform.tfvars.example        # Template de variáveis (sem dados reais)
-├── .gitignore                      # Exclui tfstate, tfvars, inventory.ini
+├── main.tf                      # Azure networking, security and VM resources
+├── variables.tf                 # Input variables
+├── outputs.tf                   # Public IP and VM ID
+├── terraform.tfvars.example     # Example variables without real data
+├── .gitignore                    # Local state, variables and inventory exclusions
 └── ansible/
-    ├── playbook.yml                # Playbook principal
-    ├── inventory.ini.example       # Template de inventário
+    ├── playbook.yml              # Main playbook
+    ├── inventory.ini.example     # Example inventory
     ├── group_vars/
-    │   └── all.yml                 # Variáveis globais do Ansible
+    │   └── all.yml               # Global variables
     └── roles/
-        ├── common/tasks/main.yml   # Pacotes essenciais
-        ├── docker/tasks/main.yml   # Instalação do Docker
+        ├── common/tasks/main.yml
+        ├── docker/tasks/main.yml
         └── nginx/
-            ├── tasks/main.yml      # Instalação e configuração do Nginx
-            └── handlers/main.yml   # Handler para restart do Nginx
+            ├── tasks/main.yml
+            └── handlers/main.yml
 ```
 
-## Tecnologias
+## Technology stack
 
-- **Terraform** — Infrastructure as Code (IaC) para provisionar recursos na Azure
-- **Ansible** — Configuration Management para configurar a VM via roles
-- **Azure** — Cloud provider (azurerm provider ~> 4.0)
-- **Ubuntu 22.04 LTS** — Sistema operacional da VM
-- **Docker** + **Nginx** — Serviços configurados via Ansible
+- Terraform (AzureRM provider ~> 4.0)
+- Ansible
+- Microsoft Azure
+- Ubuntu 22.04 LTS
+- Docker CE and Nginx
 
-## Segurança
+## Security and scope
 
-- Chaves SSH e IPs reais **nunca** são commitados (ver `.gitignore`)
-- O `terraform.tfstate` é ignorado pelo Git — em produção, use [remote state](https://developer.hashicorp.com/terraform/language/state/remote) (Azure Storage Account ou Terraform Cloud)
-- O NSG libera apenas as portas 22 (SSH) e 80 (HTTP)
+- Keep SSH private keys, actual IP addresses, local variables, and Terraform state out of Git. For production, use a secure [remote state backend](https://developer.hashicorp.com/terraform/language/state/remote), such as Azure Storage or HCP Terraform.
+- The NSG allows SSH and HTTP. Restrict source ranges and use appropriate security controls before considering public deployment.
+- This is a learning lab, not a production-ready reference architecture. The documentation describes the repository configuration; a current cloud deployment is not claimed.
